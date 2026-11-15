@@ -31,6 +31,7 @@ COMMON_WEIGHTS = [
     "yolov8s-worldv2.pt",
     "yoloe-11s-seg.pt",
     "yoloe-11s-seg-pf.pt",
+    "yolo11s.pt",
     "yolo26s.pt",
     "yolo26s-seg.pt",
     "yolo26s-pose.pt",

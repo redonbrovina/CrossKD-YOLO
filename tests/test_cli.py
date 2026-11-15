@@ -86,6 +86,15 @@ def test_distill(task: str, data: str, student: str, teacher: Path) -> None:
     run(f"yolo train {task} model={student} distill_model={teacher} data={data} imgsz=32 epochs=1")
 
 
+@pytest.mark.parametrize("method", ["crosskd", "crosskd_feature"])
+def test_distill_crosskd(method: str) -> None:
+    """Test CrossKD distillation training via CLI, alone and combined with feature distillation."""
+    teacher = WEIGHTS_DIR / "yolo11s.pt"
+    run(
+        f"yolo train detect model=yolo11n.yaml distill_model={teacher} distill_method={method} data=coco8.yaml imgsz=32 epochs=1"
+    )
+
+
 @pytest.mark.skipif(not TORCH_1_11, reason="RTDETR requires torch>=1.11")
 @pytest.mark.skipif(
     LINUX and ARM64 and checks.IS_PYTHON_3_8 and "2.1.0a0" in TORCH_VERSION,

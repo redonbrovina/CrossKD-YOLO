@@ -8,6 +8,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from ultralytics.nn.modules.conv import Conv
 from ultralytics.nn.modules.head import Detect
 from ultralytics.utils.torch_utils import copy_attr
 
@@ -58,6 +59,8 @@ class DistillationModel(nn.Module):
         >>> model = YOLO("yolo26n.pt")
         >>> model.train(data="coco8.yaml", distill_model="yolo26s.pt")
     """
+
+    distill_loss_names = ("dis_loss",)
 
     def __init__(self, teacher_model: str | Path | nn.Module, student_model: nn.Module):
         """Initialize the distillation model with teacher, student, and feature extraction hooks.
@@ -177,6 +180,16 @@ class DistillationModel(nn.Module):
                 return [*list(m.f), m.i]
         raise ValueError("No Detect head found in model")
 
+    def load_distill_modules(self, src: DistillationModel) -> None:
+        """Load the trainable distillation-only modules (projector, adapters) from another instance of this class.
+
+        Args:
+            src (DistillationModel): Instance (e.g. a checkpoint EMA) whose distillation modules are copied.
+        """
+        for name, module in self.named_children():
+            if name not in {"teacher_model", "student_model"}:
+                module.load_state_dict(getattr(src, name).state_dict())
+
     def _freeze_teacher(self):
         """Keep teacher fixed for distillation."""
         if self.teacher_model is None:
@@ -205,11 +218,11 @@ class DistillationModel(nn.Module):
             batch (dict): Batch to compute loss on.
             preds (torch.Tensor | list[torch.Tensor], optional): Predictions.
         """
-        loss_distill = torch.zeros(1, device=batch["img"].device)
         if not self.training:  # for loss calculation during validation while training
             if preds is None:
                 preds = self.student_model(batch["img"])
             regular_loss, regular_loss_detach = self.student_model.loss(batch, preds)
+            loss_distill = regular_loss.new_zeros(len(self.distill_loss_names))
             return torch.cat([regular_loss, loss_distill]), torch.cat([regular_loss_detach, loss_distill])
 
         # Clear feature dicts before forward passes
@@ -221,6 +234,17 @@ class DistillationModel(nn.Module):
         preds = self.student_model(batch["img"])  # hooks capture student features
 
         regular_loss, regular_loss_detach = self.student_model.loss(batch, preds)
+        loss_distill = self.distill_loss()
+        distill_loss_detach = loss_distill.detach()
+        loss_distill = loss_distill * batch["img"].shape[0]
+        return torch.cat([regular_loss, loss_distill]), torch.cat([regular_loss_detach, distill_loss_detach])
+
+    def distill_loss(self) -> torch.Tensor:
+        """Compute the score-weighted feature L2 loss from the features captured in the last forward passes.
+
+        Returns:
+            (torch.Tensor): Weighted distillation loss of shape (1,), one entry per name in `distill_loss_names`.
+        """
         teacher_head_feat = self._teacher_feats[self.feats_idx[-1]]
         teacher_scores = (
             self.decouple_outputs(teacher_head_feat, branch="one2many")["scores"]
@@ -230,16 +254,14 @@ class DistillationModel(nn.Module):
         neck_feats = [self._teacher_feats[idx] for idx in self.feats_idx[:-1]]
         parts = torch.split(teacher_scores, [f.shape[-2] * f.shape[-1] for f in neck_feats], dim=-1)
         teacher_scores = tuple(p.sigmoid().max(dim=1, keepdim=True).values for p in parts)
+        loss_distill = torch.zeros(1, device=teacher_scores[0].device)
         for i, feat_idx in enumerate(self.feats_idx[:-1]):
             teacher_feat = self.decouple_outputs(self._teacher_feats[feat_idx])
             student_feat = self.projector[i](self.decouple_outputs(self._student_feats[feat_idx]))
             loss_distill += (
                 self.loss_sl2(student_feat, teacher_feat, feat_idx=i, teacher_scores=teacher_scores) * self.dis
             )
-
-        distill_loss_detach = loss_distill.detach()
-        loss_distill = loss_distill * batch["img"].shape[0]
-        return torch.cat([regular_loss, loss_distill]), torch.cat([regular_loss_detach, distill_loss_detach])
+        return loss_distill
 
     def loss_sl2(
         self, student_feat: torch.Tensor, teacher_feat: torch.Tensor, feat_idx: int, teacher_scores: tuple
@@ -311,3 +333,157 @@ class DistillationModel(nn.Module):
             if branch in preds:
                 preds = preds[branch]
         return preds
+
+
+class CrossKDModel(DistillationModel):
+    """CrossKD knowledge distillation model (Wang et al., "CrossKD: Cross-Head Knowledge Distillation", CVPR 2024).
+
+    The student's intermediate detection-head features are fed into the frozen teacher's remaining head stages and the
+    resulting cross-head predictions are trained to mimic the teacher's predictions. The student's own head output is
+    supervised by the ground truth only, so it never receives conflicting teacher targets.
+
+    Each Detect branch (box and cls) has three stages per level. The student feature is taken after stage
+    `kd_head_idx` before its activation, projected to the teacher width by a 1x1 adapter when the widths differ,
+    matched to the teacher feature's per-channel mean and std, activated, and passed through the teacher's remaining
+    stages. Losses follow the official GFL configuration: a sigmoid quality-focal KD loss on class scores and a KL loss
+    on the DFL box distributions weighted by the teacher's max class probability. Both are normalized by the sum of
+    that weight.
+
+    Attributes:
+        kd_head_idx (int): Head stage (1 or 2) after which student features enter the teacher head.
+        kd_cls (float): Classification KD loss weight.
+        kd_box (float): Box-distribution KD loss weight.
+        adapters (nn.ModuleDict): Per-branch, per-level 1x1 convs aligning student head width to the teacher's.
+
+    Examples:
+        >>> from ultralytics import YOLO
+        >>> model = YOLO("yolo11n.yaml")
+        >>> model.train(data="coco8.yaml", distill_model="yolo11x.pt", distill_method="crosskd")
+    """
+
+    def __init__(self, teacher_model: str | Path | nn.Module, student_model: nn.Module):
+        """Initialize CrossKD with head-stage hooks and channel adapters.
+
+        Args:
+            teacher_model (str | Path | nn.Module): Teacher model checkpoint path or module.
+            student_model (nn.Module): Student model module to be trained.
+        """
+        args = student_model.args
+        if args.kd_head_idx not in {1, 2}:
+            raise ValueError(f"kd_head_idx={args.kd_head_idx} is not supported, use 1 or 2")
+        self.kd_head_idx = args.kd_head_idx  # set before super().__init__(), which registers hooks that read it
+        super().__init__(teacher_model, student_model)
+        self.kd_cls, self.kd_box = args.kd_cls, args.kd_box
+        if args.distill_method == "crosskd":
+            self.projector = None  # feature imitation is only combined in under distill_method="crosskd_feature"
+
+        s_head, t_head = student_model.model[-1], self.teacher_model.model[-1]
+        if (s_head.nl, s_head.nc, s_head.reg_max) != (t_head.nl, t_head.nc, t_head.reg_max):
+            raise ValueError("CrossKD requires teacher and student heads with equal levels, classes and reg_max")
+        if s_head.reg_max < 2:
+            raise ValueError("CrossKD distills DFL box distributions and needs reg_max > 1 (e.g. YOLO11, not YOLO26)")
+        adapters = {}
+        for name in ("boxes", "scores"):
+            levels = []
+            for i in range(s_head.nl):
+                cs, ct = self._student_feats[(name, i)].shape[1], self._teacher_feats[(name, i)].shape[1]
+                levels.append(nn.Identity() if cs == ct else nn.Conv2d(cs, ct, kernel_size=1, bias=False))
+            adapters[name] = nn.ModuleList(levels)
+        self.adapters = nn.ModuleDict(adapters).to(next(student_model.parameters()).device)
+
+    @property
+    def distill_loss_names(self) -> tuple[str, ...]:
+        """Names of the distillation loss items, matching the order returned by `distill_loss`."""
+        return ("kdcls_loss", "kdbox_loss") + (("dis_loss",) if self.projector is not None else ())
+
+    @staticmethod
+    def _head_branches(model: nn.Module) -> dict[str, nn.ModuleList]:
+        """Return the one-to-many box and cls branches of a model's Detect head, keyed like its prediction dict."""
+        heads = model.model[-1].one2many
+        return {"boxes": heads["box_head"], "scores": heads["cls_head"]}
+
+    @staticmethod
+    def _stage_conv(stage: nn.Module) -> Conv:
+        """Return the Conv whose BatchNorm output is a head stage's pre-activation feature."""
+        conv = stage if isinstance(stage, Conv) else stage[-1]
+        if not isinstance(conv, Conv):
+            raise TypeError(f"CrossKD cannot find the pre-activation Conv of head stage {type(stage).__name__}")
+        return conv
+
+    def _register_feature_hooks(self) -> None:
+        """Register neck-feature hooks plus hooks on the cut head stage's BatchNorm of both models."""
+        super()._register_feature_hooks()
+        for model, feats, hooks in (
+            (self.student_model, self._student_feats, self._student_hooks),
+            (self.teacher_model, self._teacher_feats, self._teacher_hooks),
+        ):
+            if model is None:  # teacher is stripped from EMA and checkpoints
+                continue
+            for name, branch in self._head_branches(model).items():
+                for i, stages in enumerate(branch):
+                    bn = self._stage_conv(stages[self.kd_head_idx - 1]).bn
+                    self._clear_feature_hooks(bn)
+                    hooks.append(bn.register_forward_hook(FeatureHook(feats, (name, i))))
+
+    @staticmethod
+    def align_scale(student_feat: torch.Tensor, teacher_feat: torch.Tensor) -> torch.Tensor:
+        """Give each student channel the mean and std of the matching teacher channel over batch and space.
+
+        Args:
+            student_feat (torch.Tensor): Student feature of shape (N, C, H, W).
+            teacher_feat (torch.Tensor): Teacher feature of the same shape.
+
+        Returns:
+            (torch.Tensor): Rescaled student feature in float32.
+        """
+        dims = (0, 2, 3)
+        s, t = student_feat.float(), teacher_feat.float()
+        s = (s - s.mean(dims, keepdim=True)) / (s.std(dims, keepdim=True) + 1e-6)
+        return s * t.std(dims, keepdim=True) + t.mean(dims, keepdim=True)
+
+    def cross_head_preds(self) -> dict[str, torch.Tensor]:
+        """Run the captured student head features through the teacher's remaining head stages.
+
+        Returns:
+            (dict[str, torch.Tensor]): Cross-head `boxes` (N, 4 * reg_max, A) and `scores` (N, nc, A) logits.
+        """
+        cut = self.kd_head_idx - 1
+        preds = {}
+        for name, branch in self._head_branches(self.teacher_model).items():
+            levels = []
+            for i, stages in enumerate(branch):
+                x = self.adapters[name][i](self._student_feats[(name, i)])
+                x = self._stage_conv(stages[cut]).act(self.align_scale(x, self._teacher_feats[(name, i)]))
+                for stage in stages[cut + 1 :]:
+                    x = stage(x)
+                levels.append(x.flatten(2))
+            preds[name] = torch.cat(levels, dim=-1)
+        return preds
+
+    def distill_loss(self) -> torch.Tensor:
+        """Compute the CrossKD losses, plus the feature loss under distill_method="crosskd_feature".
+
+        Returns:
+            (torch.Tensor): Weighted losses, one entry per name in `distill_loss_names`.
+        """
+        teacher = self.decouple_outputs(self._teacher_feats[self.feats_idx[-1]], branch="one2many")
+        cross = self.cross_head_preds()
+
+        t_prob = teacher["scores"].float().sigmoid()
+        weight = t_prob.max(dim=1).values  # (N, A) teacher confidence per anchor
+        norm = weight.sum().clamp(min=1.0)
+        c_logit = cross["scores"].float()
+        focal = (c_logit.sigmoid() - t_prob).abs()  # quality-focal factor, beta=1
+        loss_cls = (F.binary_cross_entropy_with_logits(c_logit, t_prob, reduction="none") * focal).sum() / norm
+
+        n, c, a = teacher["boxes"].shape
+        t_log = teacher["boxes"].float().view(n, 4, c // 4, a).log_softmax(2)
+        c_log = cross["boxes"].float().view(n, 4, c // 4, a).log_softmax(2)
+        kl = (t_log.exp() * (t_log - c_log)).sum(2).mean(1)  # (N, A) KL per box side, averaged over the 4 sides
+        loss_box = (kl * weight).sum() / norm
+
+        loss = torch.stack([loss_cls * self.kd_cls, loss_box * self.kd_box])
+        return loss if self.projector is None else torch.cat([loss, super().distill_loss()])
+
+
+DISTILL_METHODS = {"feature": DistillationModel, "crosskd": CrossKDModel, "crosskd_feature": CrossKDModel}

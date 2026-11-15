@@ -83,6 +83,10 @@ Cross-family distillation (e.g., YOLO11 teacher with YOLO26 student) is **not su
 | --------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------- |
 | `distill_model` | `str`   | `None`  | Path to the teacher model file (e.g., `yolo26x.pt`). Setting this enables knowledge distillation.         |
 | `dis`           | `float` | `6.0`   | Distillation loss weight. Controls how much the distillation loss contributes to the total training loss. |
+| `distill_method` | `str` | `feature` | `feature` (score-weighted feature L2), `crosskd` (cross-head prediction mimicking), or `crosskd_feature` (both). |
+| `kd_cls`        | `float` | `1.0`   | CrossKD classification KD loss weight.                                                                    |
+| `kd_box`        | `float` | `4.0`   | CrossKD box-distribution (DFL) KD loss weight.                                                            |
+| `kd_head_idx`   | `int`   | `1`     | CrossKD head stage (1 or 2) after which student features are fed into the teacher head.                   |
 
 ## How It Works
 
@@ -122,6 +126,33 @@ flowchart TD
     classDef out fill:#9C27B0,color:#fff
     classDef extern fill:#607D8B,color:#fff
 ```
+
+## CrossKD
+
+`distill_method=crosskd` implements [CrossKD](https://arxiv.org/abs/2306.11369). Instead of imitating features, the student's intermediate detection-head features (after stage `kd_head_idx` of each box and cls branch) are fed into the frozen teacher's remaining head stages. These cross-head predictions mimic the teacher's predictions with a sigmoid quality-focal loss on class scores (`kd_cls`) and a KL loss on the DFL box distributions (`kd_box`). The student's own head output is trained on ground truth only.
+
+- When the head widths differ (e.g. YOLO11n student, YOLO11x teacher), a trainable 1×1 adapter projects the student feature to the teacher width. It is dropped from the saved model.
+- CrossKD needs DFL box distributions (`reg_max > 1`), so it supports YOLOv8 and YOLO11 but not YOLO26.
+- `distill_method=crosskd_feature` adds the feature loss (`dis`) on top.
+
+!!! example "CrossKD Training"
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        student = YOLO("yolo11n.yaml")
+        results = student.train(data="coco8.yaml", epochs=100, distill_model="yolo11x.pt", distill_method="crosskd")
+        ```
+
+    === "CLI"
+
+        ```bash
+        yolo detect train model=yolo11n.yaml data=coco8.yaml epochs=100 distill_model=yolo11x.pt distill_method=crosskd
+        ```
+
+The training log shows `kdcls_loss` and `kdbox_loss` columns in place of `dis_loss`.
 
 ## Task Support
 

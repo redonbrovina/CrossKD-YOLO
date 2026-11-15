@@ -200,6 +200,8 @@ CFG_FLOAT_KEYS = frozenset(
         "cls",
         "dfl",
         "dis",
+        "kd_cls",
+        "kd_box",
         "degrees",
         "shear",
         "time",
@@ -248,6 +250,7 @@ CFG_INT_KEYS = frozenset(
         "line_width",
         "nbs",
         "save_period",
+        "kd_head_idx",
     }
 )
 CFG_INT_MIN = {  # minimum valid values for integer arguments used as divisors, sizes or seeds
