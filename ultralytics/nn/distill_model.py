@@ -31,6 +31,14 @@ class FeatureHook:
         self.feat_dict[self.idx] = output
 
 
+class PreActivationHook(FeatureHook):
+    """Forward hook for a Conv's BatchNorm that stores a copy of its output, the pre-activation feature."""
+
+    def __call__(self, module: nn.Module, inputs: tuple, output: torch.Tensor) -> None:
+        """Store a clone of the BatchNorm output, because the Conv's in-place activation overwrites it next."""
+        self.feat_dict[self.idx] = output.clone()
+
+
 class DistillationModel(nn.Module):
     """YOLO knowledge distillation model.
 
@@ -423,7 +431,7 @@ class CrossKDModel(DistillationModel):
                 for i, stages in enumerate(branch):
                     bn = self._stage_conv(stages[self.kd_head_idx - 1]).bn
                     self._clear_feature_hooks(bn)
-                    hooks.append(bn.register_forward_hook(FeatureHook(feats, (name, i))))
+                    hooks.append(bn.register_forward_hook(PreActivationHook(feats, (name, i))))
 
     @staticmethod
     def align_scale(student_feat: torch.Tensor, teacher_feat: torch.Tensor) -> torch.Tensor:

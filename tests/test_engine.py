@@ -218,25 +218,32 @@ def test_crosskd_cross_head():
     img = torch.from_numpy(cv2.resize(cv2.imread(str(ASSETS / "bus.jpg")), (320, 320))[..., ::-1].copy())
     img = img.permute(2, 0, 1).float().div(255).repeat(2, 1, 1, 1)
 
-    def build(teacher, kd_head_idx):
-        student = DetectionModel("yolo11n.yaml", verbose=False)
-        student.args = get_cfg(overrides={"distill_method": "crosskd", "imgsz": 320, "kd_head_idx": kd_head_idx})
-        model = CrossKDModel(teacher_model=teacher or deepcopy(student), student_model=student)
+    for kd_head_idx in (1, 2):
+        # An identical pretrained teacher: the cross-head prediction must reproduce the teacher's own prediction.
+        # Pretrained weights matter here: a randomly initialized head outputs near-constant logits that hide errors.
+        pretrained = load_checkpoint(WEIGHTS_DIR / "yolo11s.pt")[0].float()
+        pretrained.args = get_cfg(overrides={"distill_method": "crosskd", "imgsz": 320, "kd_head_idx": kd_head_idx})
+        model = CrossKDModel(teacher_model=deepcopy(pretrained), student_model=pretrained)
         model._teacher_feats.clear()
         model._student_feats.clear()
         with torch.no_grad():
             model.teacher_model(img)
-        return model, student
-
-    for kd_head_idx in (1, 2):
-        # An identical teacher: the cross-head prediction equals the teacher's own, so both KD losses vanish
-        model, student = build(None, kd_head_idx)
-        with torch.no_grad():
-            student.eval()(img)
+            pretrained.eval()(img)
+            teacher = model.decouple_outputs(model._teacher_feats[model.feats_idx[-1]], branch="one2many")
+            cross = model.cross_head_preds()
+            assert teacher["scores"].std() > 1, "teacher logits should vary, otherwise this check is vacuous"
+            for name in ("boxes", "scores"):
+                assert torch.allclose(cross[name], teacher[name], atol=1e-3), f"cross-head {name} differ from teacher"
             assert model.distill_loss().abs().max() < 1e-6, "identical teacher should give zero CrossKD loss"
 
         # A larger teacher: gradients reach the student only up to the cut stage, never the teacher
-        model, student = build(WEIGHTS_DIR / "yolo11s.pt", kd_head_idx)
+        student = DetectionModel("yolo11n.yaml", verbose=False)
+        student.args = pretrained.args
+        model = CrossKDModel(teacher_model=WEIGHTS_DIR / "yolo11s.pt", student_model=student)
+        model._teacher_feats.clear()
+        model._student_feats.clear()
+        with torch.no_grad():
+            model.teacher_model(img)
         student.train()(img)
         model.distill_loss().sum().backward()
         head = student.model[-1]
