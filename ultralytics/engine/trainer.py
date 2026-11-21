@@ -27,7 +27,7 @@ from torch import nn, optim
 from ultralytics import __version__
 from ultralytics.cfg import _YOLO_CLI_COMMAND, get_cfg, get_save_dir
 from ultralytics.data.utils import check_cls_dataset, check_det_dataset, convert_ndjson_to_yolo_if_needed
-from ultralytics.nn.distill_model import DistillationModel
+from ultralytics.nn.distill_model import DISTILL_METHODS, DistillationModel
 from ultralytics.nn.tasks import load_checkpoint
 from ultralytics.optim import MuSGD
 from ultralytics.utils import (
@@ -350,7 +350,12 @@ class BaseTrainer:
 
         # resume training would directly load DistillationModel so check here
         if self.args.distill_model is not None and not isinstance(unwrap_model(self.model), DistillationModel):
-            self.model = DistillationModel(student_model=self.model, teacher_model=self.args.distill_model)
+            if self.args.distill_method not in DISTILL_METHODS:
+                raise ValueError(
+                    f"distill_method={self.args.distill_method!r} is not supported, choose from {list(DISTILL_METHODS)}"
+                )
+            distill_cls = DISTILL_METHODS[self.args.distill_method]
+            self.model = distill_cls(student_model=self.model, teacher_model=self.args.distill_model)
         if self.world_size > 1:
             # static_graph=True permits params used >1 time per forward (e.g. flow_model in
             # o2m+o2o pose loss branches) under torch.compile.
@@ -368,8 +373,9 @@ class BaseTrainer:
 
         self._build_train_pipeline()
         self.validator = self.get_validator()
-        if self.args.distill_model is not None and "dis_loss" not in self.loss_names:
-            self.loss_names += ("dis_loss",)
+        if isinstance(unwrap_model(self.model), DistillationModel):
+            distill_names = unwrap_model(self.model).distill_loss_names
+            self.loss_names += tuple(name for name in distill_names if name not in self.loss_names)
         self.ema = ModelEMA(self.model)
         self.set_class_weights()  # compute class weights after dataloader is ready
         if RANK in {-1, 0}:
@@ -777,9 +783,8 @@ class BaseTrainer:
             student_model.args = self.args
             # teacher is stripped from the checkpoint to save memory/disk; rebuild it from the distill_model path
             teacher_model = weights.teacher_model if weights.teacher_model is not None else self.args.distill_model
-            model = DistillationModel(student_model=student_model, teacher_model=teacher_model)
-            if getattr(weights, "projector", None) is not None:
-                model.projector.load_state_dict(weights.projector.state_dict())  # restore the trained projector
+            model = type(weights)(student_model=student_model, teacher_model=teacher_model)
+            model.load_distill_modules(weights)  # restore the trained projector/adapters
             model.criterion = None
             self.model = model
         else:
@@ -1001,9 +1006,9 @@ class BaseTrainer:
         model = unwrap_model(self.model)
         if hasattr(model, "student_model"):
             # Distillation: the EMA is stripped of the teacher (rebuilt from the distill_model path), so only the
-            # student and projector are restored; loading them separately keeps a strict key match.
+            # student and distillation modules are restored; loading them separately keeps a strict key match.
             model.student_model.load_state_dict(ema.student_model.state_dict())
-            model.projector.load_state_dict(ema.projector.state_dict())
+            model.load_distill_modules(ema)
         else:
             model.load_state_dict(ema_state)  # Load EMA weights into model
         self._load_checkpoint_state(ckpt)  # Load optimizer/scaler/EMA/best_fitness

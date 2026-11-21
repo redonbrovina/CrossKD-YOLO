@@ -2,10 +2,12 @@
 
 import sys
 from collections import OrderedDict
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import cv2
 import pytest
 import torch
 
@@ -15,7 +17,7 @@ from ultralytics.cfg import get_cfg
 from ultralytics.engine.exporter import Exporter
 from ultralytics.engine.trainer import BaseTrainer
 from ultralytics.models.yolo import classify, detect, obb, pose, segment, semantic
-from ultralytics.nn.distill_model import DistillationModel
+from ultralytics.nn.distill_model import DISTILL_METHODS, CrossKDModel, DistillationModel
 from ultralytics.nn.tasks import DetectionModel, load_checkpoint
 from ultralytics.utils import ASSETS, DEFAULT_CFG, IS_RASPBERRYPI, WEIGHTS_DIR
 from ultralytics.utils.torch_utils import unwrap_model
@@ -160,12 +162,17 @@ def test_resume_incomplete(task, weight, data, tmp_path):
     assert resume_model.trainer.start_epoch == resume_model.trainer.epoch == 1, "resume test failed"
 
 
-def test_distill_resume(tmp_path: Path):
-    """Test knowledge distillation resumes from an incomplete checkpoint."""
+@pytest.mark.parametrize(
+    "distill_method,student,teacher",
+    [("feature", "yolo26n.yaml", "yolo26s.pt"), ("crosskd", "yolo11n.yaml", "yolo11s.pt")],
+)
+def test_distill_resume(tmp_path: Path, distill_method: str, student: str, teacher: str):
+    """Test knowledge distillation resumes from an incomplete checkpoint for each distillation method."""
     overrides = {
         "data": "coco8.yaml",
-        "model": "yolo26n.yaml",
-        "distill_model": WEIGHTS_DIR / "yolo26s.pt",
+        "model": student,
+        "distill_model": WEIGHTS_DIR / teacher,
+        "distill_method": distill_method,
         "imgsz": 32,
         "multi_scale": 0.5,  # vary per-batch image size to exercise dynamic distillation score splitting
         "epochs": 2,
@@ -189,18 +196,62 @@ def test_distill_resume(tmp_path: Path):
     trainer.train()
     _, ckpt = load_checkpoint(trainer.last)
     assert ckpt["epoch"] == 0, "checkpoint should be resumable"
-    assert isinstance(ckpt["ema"], DistillationModel), "distillation EMA wraps the student model"
+    assert type(ckpt["ema"]) is DISTILL_METHODS[distill_method], "distillation EMA wraps the student model"
     assert ckpt["ema"].teacher_model is None, "teacher should be stripped from the EMA/checkpoint"
-    assert ckpt["ema"].projector is not None, "the distillation projector should be persisted in the EMA checkpoint"
+    distill_module = "adapters" if distill_method == "crosskd" else "projector"
+    assert getattr(ckpt["ema"], distill_module) is not None, f"the {distill_module} should be persisted in the EMA"
+    assert trainer.loss_names[-len(ckpt["ema"].distill_loss_names) :] == ckpt["ema"].distill_loss_names
 
     overrides["resume"] = trainer.last
     trainer = detect.DetectionTrainer(overrides=overrides)
     trainer.final_eval = lambda: None
     trainer.train()
     model = unwrap_model(trainer.model)
-    assert isinstance(model, DistillationModel), "resume should rebuild the DistillationModel"
+    assert type(model) is DISTILL_METHODS[distill_method], "resume should rebuild the same distillation model"
     assert model.teacher_model is not None, "resume should rebuild the teacher from the distill_model path"
     assert trainer.start_epoch == trainer.epoch == 1, "resume test failed"
+
+
+def test_crosskd_cross_head():
+    """Test CrossKD reproduces the teacher head for an identical teacher and routes KD gradients correctly."""
+    # a real image, so the pretrained teacher is confident somewhere and the KD losses carry gradient
+    img = torch.from_numpy(cv2.resize(cv2.imread(str(ASSETS / "bus.jpg")), (320, 320))[..., ::-1].copy())
+    img = img.permute(2, 0, 1).float().div(255).repeat(2, 1, 1, 1)
+
+    for kd_head_idx in (1, 2):
+        # An identical pretrained teacher: the cross-head prediction must reproduce the teacher's own prediction.
+        # Pretrained weights matter here: a randomly initialized head outputs near-constant logits that hide errors.
+        pretrained = load_checkpoint(WEIGHTS_DIR / "yolo11s.pt")[0].float()
+        pretrained.args = get_cfg(overrides={"distill_method": "crosskd", "imgsz": 320, "kd_head_idx": kd_head_idx})
+        model = CrossKDModel(teacher_model=deepcopy(pretrained), student_model=pretrained)
+        model._teacher_feats.clear()
+        model._student_feats.clear()
+        with torch.no_grad():
+            model.teacher_model(img)
+            pretrained.eval()(img)
+            teacher = model.decouple_outputs(model._teacher_feats[model.feats_idx[-1]], branch="one2many")
+            cross = model.cross_head_preds()
+            assert teacher["scores"].std() > 1, "teacher logits should vary, otherwise this check is vacuous"
+            for name in ("boxes", "scores"):
+                assert torch.allclose(cross[name], teacher[name], atol=1e-3), f"cross-head {name} differ from teacher"
+            assert model.distill_loss().abs().max() < 1e-6, "identical teacher should give zero CrossKD loss"
+
+        # A larger teacher: gradients reach the student only up to the cut stage, never the teacher
+        student = DetectionModel("yolo11n.yaml", verbose=False)
+        student.args = pretrained.args
+        model = CrossKDModel(teacher_model=WEIGHTS_DIR / "yolo11s.pt", student_model=student)
+        model._teacher_feats.clear()
+        model._student_feats.clear()
+        with torch.no_grad():
+            model.teacher_model(img)
+        student.train()(img)
+        model.distill_loss().sum().backward()
+        head = student.model[-1]
+        for branch in (head.cv2[0], head.cv3[0]):
+            has_grad = [any(p.grad is not None and p.grad.abs().sum() > 0 for p in s.parameters()) for s in branch]
+            assert has_grad == [k < kd_head_idx for k in range(3)], f"unexpected student head gradients {has_grad}"
+        assert all(p.grad is None for p in model.teacher_model.parameters()), "teacher must stay frozen"
+        assert any(p.grad is not None for p in model.adapters.parameters()), "adapters must be trained"
 
 
 def test_distill_grayscale(tmp_path: Path):
