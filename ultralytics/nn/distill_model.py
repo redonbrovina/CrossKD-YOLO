@@ -39,6 +39,29 @@ class PreActivationHook(FeatureHook):
         self.feat_dict[self.idx] = output.clone()
 
 
+def channel_wise_divergence(student_feat: torch.Tensor, teacher_feat: torch.Tensor, tau: float) -> torch.Tensor:
+    """Channel-wise distillation loss (Shu et al., "Channel-wise Knowledge Distillation for Dense Prediction", ICCV 2021).
+
+    Each channel of a feature map is turned into a probability distribution over its spatial positions with a softmax at
+    temperature `tau`; the student's distribution is matched to the teacher's with the KL divergence KL(teacher||student).
+    The result is scaled by tau**2 and averaged over images and channels.
+
+    Args:
+        student_feat (torch.Tensor): Student feature of shape (N, C, H, W), already projected to the teacher width.
+        teacher_feat (torch.Tensor): Teacher feature of the same shape.
+        tau (float): Softmax temperature.
+
+    Returns:
+        (torch.Tensor): Scalar loss.
+    """
+    n, c = teacher_feat.shape[:2]
+    s = student_feat.float().reshape(n * c, -1) / tau
+    t = teacher_feat.float().reshape(n * c, -1) / tau
+    t_log = t.log_softmax(dim=1)
+    kl = (t_log.exp() * (t_log - s.log_softmax(dim=1))).sum()
+    return kl * tau**2 / (n * c)
+
+
 class DistillationModel(nn.Module):
     """YOLO knowledge distillation model.
 
@@ -271,6 +294,22 @@ class DistillationModel(nn.Module):
             )
         return loss_distill
 
+    def cwd_loss(self) -> torch.Tensor:
+        """Compute the weighted channel-wise distillation (CWD) loss over the distilled neck levels.
+
+        Student neck features are projected to the teacher width by the same projectors the feature L2 loss uses, then
+        each channel is turned into a spatial distribution and matched to the teacher's (see `channel_wise_divergence`).
+
+        Returns:
+            (torch.Tensor): Weighted CWD loss of shape (1,).
+        """
+        loss = torch.zeros(1, device=self.projector[0][0].weight.device)
+        for i, feat_idx in enumerate(self.feats_idx[:-1]):
+            teacher_feat = self.decouple_outputs(self._teacher_feats[feat_idx])
+            student_feat = self.projector[i](self.decouple_outputs(self._student_feats[feat_idx]))
+            loss += channel_wise_divergence(student_feat, teacher_feat, self.cwd_tau)
+        return loss * self.kd_cwd
+
     def loss_sl2(
         self, student_feat: torch.Tensor, teacher_feat: torch.Tensor, feat_idx: int, teacher_scores: tuple
     ) -> torch.Tensor:
@@ -382,8 +421,11 @@ class CrossKDModel(DistillationModel):
         self.kd_head_idx = args.kd_head_idx  # set before super().__init__(), which registers hooks that read it
         super().__init__(teacher_model, student_model)
         self.kd_cls, self.kd_box = args.kd_cls, args.kd_box
-        if args.distill_method == "crosskd":
-            self.projector = None  # feature imitation is only combined in under distill_method="crosskd_feature"
+        self.kd_cwd, self.cwd_tau = args.kd_cwd, args.cwd_tau
+        # feature term added to CrossKD: none, the score-weighted L2 loss ("crosskd_feature") or CWD ("crosskd_cwd")
+        self.feature_loss = {"crosskd": None, "crosskd_feature": "l2", "crosskd_cwd": "cwd"}[args.distill_method]
+        if self.feature_loss is None:
+            self.projector = None  # projectors are only needed when a feature loss is combined in
 
         s_head, t_head = student_model.model[-1], self.teacher_model.model[-1]
         if (s_head.nl, s_head.nc, s_head.reg_max) != (t_head.nl, t_head.nc, t_head.reg_max):
@@ -402,7 +444,10 @@ class CrossKDModel(DistillationModel):
     @property
     def distill_loss_names(self) -> tuple[str, ...]:
         """Names of the distillation loss items, matching the order returned by `distill_loss`."""
-        return ("kdcls_loss", "kdbox_loss") + (("dis_loss",) if self.projector is not None else ())
+        feature_names = {None: (), "l2": ("dis_loss",), "cwd": ("cwd_loss",)}
+        return ("kdcls_loss", "kdbox_loss") + feature_names[
+            getattr(self, "feature_loss", None if self.projector is None else "l2")
+        ]
 
     @staticmethod
     def _head_branches(model: nn.Module) -> dict[str, nn.ModuleList]:
@@ -469,7 +514,7 @@ class CrossKDModel(DistillationModel):
         return preds
 
     def distill_loss(self) -> torch.Tensor:
-        """Compute the CrossKD losses, plus the feature loss under distill_method="crosskd_feature".
+        """Compute the CrossKD losses, plus the L2 feature loss ("crosskd_feature") or the CWD loss ("crosskd_cwd").
 
         Returns:
             (torch.Tensor): Weighted losses, one entry per name in `distill_loss_names`.
@@ -491,7 +536,52 @@ class CrossKDModel(DistillationModel):
         loss_box = (kl * weight).sum() / norm
 
         loss = torch.stack([loss_cls * self.kd_cls, loss_box * self.kd_box])
-        return loss if self.projector is None else torch.cat([loss, super().distill_loss()])
+        if self.feature_loss is None:
+            return loss
+        return torch.cat([loss, super().distill_loss() if self.feature_loss == "l2" else self.cwd_loss()])
 
 
-DISTILL_METHODS = {"feature": DistillationModel, "crosskd": CrossKDModel, "crosskd_feature": CrossKDModel}
+class CWDModel(DistillationModel):
+    """Channel-wise knowledge distillation (CWD) on the neck features (Shu et al., ICCV 2021).
+
+    Uses the same distilled neck levels and student-to-teacher projectors as the built-in feature distillation, but
+    replaces its score-weighted L2 loss with the channel-wise KL divergence of `channel_wise_divergence`.
+
+    Attributes:
+        kd_cwd (float): CWD loss weight.
+        cwd_tau (float): CWD softmax temperature.
+
+    Examples:
+        >>> from ultralytics import YOLO
+        >>> model = YOLO("yolo11n.yaml")
+        >>> model.train(data="coco8.yaml", distill_model="yolo11x.pt", distill_method="cwd")
+    """
+
+    distill_loss_names = ("cwd_loss",)
+
+    def __init__(self, teacher_model: str | Path | nn.Module, student_model: nn.Module):
+        """Initialize CWD distillation with the CWD weight and temperature from the student's args.
+
+        Args:
+            teacher_model (str | Path | nn.Module): Teacher model checkpoint path or module.
+            student_model (nn.Module): Student model module to be trained.
+        """
+        super().__init__(teacher_model, student_model)
+        self.kd_cwd, self.cwd_tau = student_model.args.kd_cwd, student_model.args.cwd_tau
+
+    def distill_loss(self) -> torch.Tensor:
+        """Compute the weighted CWD loss from the features captured in the last forward passes.
+
+        Returns:
+            (torch.Tensor): Weighted CWD loss of shape (1,).
+        """
+        return self.cwd_loss()
+
+
+DISTILL_METHODS = {
+    "feature": DistillationModel,
+    "crosskd": CrossKDModel,
+    "crosskd_feature": CrossKDModel,
+    "cwd": CWDModel,
+    "crosskd_cwd": CrossKDModel,
+}

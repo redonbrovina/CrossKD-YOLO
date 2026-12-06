@@ -83,10 +83,12 @@ Cross-family distillation (e.g., YOLO11 teacher with YOLO26 student) is **not su
 | --------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------- |
 | `distill_model` | `str`   | `None`  | Path to the teacher model file (e.g., `yolo26x.pt`). Setting this enables knowledge distillation.         |
 | `dis`           | `float` | `6.0`   | Distillation loss weight. Controls how much the distillation loss contributes to the total training loss. |
-| `distill_method` | `str` | `feature` | `feature` (score-weighted feature L2), `crosskd` (cross-head prediction mimicking), or `crosskd_feature` (both). |
+| `distill_method` | `str` | `feature` | `feature` (score-weighted feature L2), `cwd` (channel-wise distillation), `crosskd` (cross-head prediction mimicking), `crosskd_feature` (CrossKD + feature L2), or `crosskd_cwd` (CrossKD + CWD). |
 | `kd_cls`        | `float` | `1.0`   | CrossKD classification KD loss weight.                                                                    |
 | `kd_box`        | `float` | `4.0`   | CrossKD box-distribution (DFL) KD loss weight.                                                            |
 | `kd_head_idx`   | `int`   | `1`     | CrossKD head stage (1 or 2) after which student features are fed into the teacher head.                   |
+| `kd_cwd`        | `float` | `3.0`   | CWD loss weight (`cwd` and `crosskd_cwd`).                                                                |
+| `cwd_tau`       | `float` | `2.0`   | CWD softmax temperature.                                                                                  |
 
 ## How It Works
 
@@ -134,6 +136,9 @@ flowchart TD
 - When the head widths differ (e.g. YOLO11n student, YOLO11x teacher), a trainable 1×1 adapter projects the student feature to the teacher width. It is dropped from the saved model.
 - CrossKD needs DFL box distributions (`reg_max > 1`), so it supports YOLOv8 and YOLO11 but not YOLO26.
 - `distill_method=crosskd_feature` adds the feature loss (`dis`) on top.
+- `distill_method=crosskd_cwd` adds the channel-wise distillation loss (`kd_cwd`, `cwd_tau`) on top instead.
+
+`distill_method=cwd` implements [channel-wise knowledge distillation](https://arxiv.org/abs/2011.13256) on the same neck features and projectors as `feature`: each channel is turned into a spatial distribution with a softmax at temperature `cwd_tau`, and the student's distribution is matched to the teacher's with the KL divergence, scaled by `cwd_tau**2` and averaged over channels and images.
 
 !!! example "CrossKD Training"
 

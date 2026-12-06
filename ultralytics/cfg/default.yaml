@@ -101,10 +101,12 @@ warmup_momentum: 0.8 # (float) initial momentum during warmup
 warmup_bias_lr: 0.1 # (float) bias learning rate during warmup
 distill_model: # (str, optional) path to teacher model for knowledge distillation
 dis: 6.0 # (float) distillation loss weight
-distill_method: feature # (str) distillation method: 'feature', 'crosskd', or 'crosskd_feature' (both)
+distill_method: feature # (str) distillation method: 'feature', 'cwd', 'crosskd', 'crosskd_feature' or 'crosskd_cwd'
 kd_cls: 1.0 # (float) CrossKD classification KD loss weight
 kd_box: 4.0 # (float) CrossKD box-distribution KD loss weight
 kd_head_idx: 1 # (int) CrossKD head stage (1 or 2) after which student features enter the teacher head
+kd_cwd: 3.0 # (float) CWD (channel-wise distillation) loss weight, for distill_method 'cwd' and 'crosskd_cwd'
+cwd_tau: 2.0 # (float) CWD softmax temperature
 box: 7.5 # (float) box loss gain
 cls: 0.5 # (float) classification loss gain
 cls_pw: 0.0 # (float) class weights power for handling class imbalance (0.0=disable, 1.0=full inverse frequency)
