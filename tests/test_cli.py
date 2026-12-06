@@ -86,9 +86,9 @@ def test_distill(task: str, data: str, student: str, teacher: Path) -> None:
     run(f"yolo train {task} model={student} distill_model={teacher} data={data} imgsz=32 epochs=1")
 
 
-@pytest.mark.parametrize("method", ["crosskd", "crosskd_feature"])
+@pytest.mark.parametrize("method", ["crosskd", "crosskd_feature", "cwd", "crosskd_cwd"])
 def test_distill_crosskd(method: str) -> None:
-    """Test CrossKD distillation training via CLI, alone and combined with feature distillation."""
+    """Test CrossKD and CWD distillation training via CLI, alone and combined."""
     teacher = WEIGHTS_DIR / "yolo11s.pt"
     run(
         f"yolo train detect model=yolo11n.yaml distill_model={teacher} distill_method={method} data=coco8.yaml imgsz=32 epochs=1"

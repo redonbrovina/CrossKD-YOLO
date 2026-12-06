@@ -10,6 +10,7 @@ from unittest import mock
 import cv2
 import pytest
 import torch
+import torch.nn.functional as F
 
 from tests import MODEL, SOURCE, TASK_MODEL_DATA
 from ultralytics import YOLO
@@ -17,7 +18,13 @@ from ultralytics.cfg import get_cfg
 from ultralytics.engine.exporter import Exporter
 from ultralytics.engine.trainer import BaseTrainer
 from ultralytics.models.yolo import classify, detect, obb, pose, segment, semantic
-from ultralytics.nn.distill_model import DISTILL_METHODS, CrossKDModel, DistillationModel
+from ultralytics.nn.distill_model import (
+    DISTILL_METHODS,
+    CrossKDModel,
+    CWDModel,
+    DistillationModel,
+    channel_wise_divergence,
+)
 from ultralytics.nn.tasks import DetectionModel, load_checkpoint
 from ultralytics.utils import ASSETS, DEFAULT_CFG, IS_RASPBERRYPI, WEIGHTS_DIR
 from ultralytics.utils.torch_utils import unwrap_model
@@ -164,7 +171,12 @@ def test_resume_incomplete(task, weight, data, tmp_path):
 
 @pytest.mark.parametrize(
     "distill_method,student,teacher",
-    [("feature", "yolo26n.yaml", "yolo26s.pt"), ("crosskd", "yolo11n.yaml", "yolo11s.pt")],
+    [
+        ("feature", "yolo26n.yaml", "yolo26s.pt"),
+        ("crosskd", "yolo11n.yaml", "yolo11s.pt"),
+        ("cwd", "yolo11n.yaml", "yolo11s.pt"),
+        ("crosskd_cwd", "yolo11n.yaml", "yolo11s.pt"),
+    ],
 )
 def test_distill_resume(tmp_path: Path, distill_method: str, student: str, teacher: str):
     """Test knowledge distillation resumes from an incomplete checkpoint for each distillation method."""
@@ -252,6 +264,73 @@ def test_crosskd_cross_head():
             assert has_grad == [k < kd_head_idx for k in range(3)], f"unexpected student head gradients {has_grad}"
         assert all(p.grad is None for p in model.teacher_model.parameters()), "teacher must stay frozen"
         assert any(p.grad is not None for p in model.adapters.parameters()), "adapters must be trained"
+
+
+def test_channel_wise_divergence():
+    """Test the CWD loss against a direct KL computation, and that it is zero only for matching features."""
+    torch.manual_seed(0)
+    s, t = torch.randn(2, 3, 4, 5), torch.randn(2, 3, 4, 5)
+    for tau in (1.0, 2.0):
+        ref = F.kl_div(
+            (s.flatten(2) / tau).log_softmax(-1), (t.flatten(2) / tau).log_softmax(-1), reduction="sum", log_target=True
+        )
+        assert torch.allclose(channel_wise_divergence(s, t, tau), ref * tau**2 / 6), f"CWD differs from KL at tau={tau}"
+    assert channel_wise_divergence(t, t, 1.0).abs() < 1e-6, "identical features must give zero CWD loss"
+    assert channel_wise_divergence(t + 3.0, t, 1.0).abs() < 1e-6, "CWD is invariant to a per-channel offset"
+    assert channel_wise_divergence(s, t, 1.0) > 0
+
+
+def test_cwd_distillation():
+    """Test CWD gives zero loss for an identical teacher and trains only the student neck and projectors."""
+    img = torch.from_numpy(cv2.resize(cv2.imread(str(ASSETS / "bus.jpg")), (320, 320))[..., ::-1].copy())
+    img = img.permute(2, 0, 1).float().div(255).repeat(2, 1, 1, 1)
+
+    # identical pretrained teacher and student: their captured neck features match, so CWD on them must vanish
+    pretrained = load_checkpoint(WEIGHTS_DIR / "yolo11s.pt")[0].float()
+    pretrained.args = get_cfg(overrides={"distill_method": "cwd", "imgsz": 320})
+    model = CWDModel(teacher_model=deepcopy(pretrained), student_model=pretrained)
+    with torch.no_grad():
+        model.teacher_model(img)
+        pretrained.eval()(img)
+        feats = [model._teacher_feats[i] for i in model.feats_idx[:-1]]
+        assert all(f.std() > 0 for f in feats), "teacher features should vary, otherwise this check is vacuous"
+        loss = sum(
+            channel_wise_divergence(model._student_feats[i], model._teacher_feats[i], model.cwd_tau)
+            for i in model.feats_idx[:-1]
+        )
+        assert loss.abs() < 1e-5, "identical teacher should give zero CWD loss"
+
+    # a larger teacher: gradients reach the student neck and the projectors, never the teacher or the student head
+    student = DetectionModel("yolo11n.yaml", verbose=False)
+    student.args = pretrained.args
+    model = CWDModel(teacher_model=WEIGHTS_DIR / "yolo11s.pt", student_model=student)
+    assert model.distill_loss_names == ("cwd_loss",)
+    model._teacher_feats.clear()
+    model._student_feats.clear()
+    with torch.no_grad():
+        model.teacher_model(img)
+    student.train()(img)
+    loss = model.distill_loss()
+    assert loss.shape == (1,) and loss.item() > 0
+    loss.sum().backward()
+    assert all(p.grad is None for p in model.teacher_model.parameters()), "teacher must stay frozen"
+    assert all(p.grad is not None for p in model.projector.parameters()), "projectors must be trained"
+    assert any(p.grad is not None for p in student.model[model.feats_idx[0]].parameters()), "neck must be trained"
+    assert all(p.grad is None for p in student.model[-1].parameters()), "CWD on neck features must not reach the head"
+
+    # CrossKD combined with CWD logs and returns the CWD term after the two CrossKD terms
+    student = DetectionModel("yolo11n.yaml", verbose=False)
+    student.args = get_cfg(overrides={"distill_method": "crosskd_cwd", "imgsz": 320})
+    model = CrossKDModel(teacher_model=WEIGHTS_DIR / "yolo11s.pt", student_model=student)
+    assert model.distill_loss_names == ("kdcls_loss", "kdbox_loss", "cwd_loss")
+    model._teacher_feats.clear()
+    model._student_feats.clear()
+    with torch.no_grad():
+        model.teacher_model(img)
+    student.train()(img)
+    loss = model.distill_loss()
+    assert loss.shape == (3,)
+    assert torch.allclose(loss[2:], model.cwd_loss()), "third term must be the CWD loss"
 
 
 def test_distill_grayscale(tmp_path: Path):

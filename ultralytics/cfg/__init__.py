@@ -202,6 +202,8 @@ CFG_FLOAT_KEYS = frozenset(
         "dis",
         "kd_cls",
         "kd_box",
+        "kd_cwd",
+        "cwd_tau",
         "degrees",
         "shear",
         "time",
