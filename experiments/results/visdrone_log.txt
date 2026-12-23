@@ -1,0 +1,120 @@
+2026-12-05T09:57:26 VISDRONE QUEUE start pid=27132 smoke=False runs=['teacher_x', 'baseline', 'crosskd_x', 'feature_x']
+2026-12-05T09:57:26 START teacher_x train attempt=1 batch=8
+2026-12-05T09:57:26 PID teacher_x train attempt=1 child_pid=20460
+2026-12-05T13:49:58 END teacher_x train attempt=1 exit=0 duration=3.876h (13952s)
+2026-12-05T13:49:58 START teacher_x eval attempt=1 batch=8
+2026-12-05T13:49:58 PID teacher_x eval attempt=1 child_pid=27512
+2026-12-05T13:51:07 END teacher_x eval attempt=1 exit=0 duration=0.019h (69s)
+2026-12-05T13:51:07 WAIT 60s before baseline
+2026-12-05T13:52:07 START baseline train attempt=1 batch=16
+2026-12-05T13:52:07 PID baseline train attempt=1 child_pid=2056
+2026-12-05T15:09:22 END baseline train attempt=1 exit=0 duration=1.287h (4635s)
+2026-12-05T15:09:22 START baseline eval attempt=1 batch=16
+2026-12-05T15:09:22 PID baseline eval attempt=1 child_pid=26192
+2026-12-05T15:09:50 END baseline eval attempt=1 exit=0 duration=0.008h (28s)
+2026-12-05T15:09:50 WAIT 60s before crosskd_x
+2026-12-05T15:10:50 START crosskd_x train attempt=1 batch=16
+2026-12-05T15:10:50 PID crosskd_x train attempt=1 child_pid=19228
+2026-12-05T18:27:06 END crosskd_x train attempt=1 exit=0 duration=3.271h (11776s)
+2026-12-05T18:27:06 START crosskd_x eval attempt=1 batch=16
+2026-12-05T18:27:06 PID crosskd_x eval attempt=1 child_pid=24820
+2026-12-05T18:27:35 END crosskd_x eval attempt=1 exit=0 duration=0.008h (29s)
+2026-12-05T18:27:35 WAIT 60s before feature_x
+2026-12-05T18:28:35 START feature_x train attempt=1 batch=16
+2026-12-05T18:28:35 PID feature_x train attempt=1 child_pid=23056
+2026-12-05T21:29:32 END feature_x train attempt=1 exit=0 duration=3.016h (10857s)
+2026-12-05T21:29:32 START feature_x eval attempt=1 batch=16
+2026-12-05T21:29:32 PID feature_x eval attempt=1 child_pid=14116
+2026-12-05T21:30:03 END feature_x eval attempt=1 exit=0 duration=0.009h (31s)
+2026-12-05T21:30:03 VISDRONE QUEUE end failed=[]
+2026-12-06T01:40:14 VISDRONE QUEUE start pid=27488 smoke=False items=['baseline_seed1', 'crosskd_x_seed1', 'feature_x_seed1', 'baseline_seed2', 'crosskd_x_seed2', 'feature_x_seed2']
+2026-12-06T01:40:14 START baseline_seed1 train attempt=1 batch=16 seed=1
+2026-12-06T01:40:14 PID baseline_seed1 train attempt=1 child_pid=16776
+2026-12-06T03:00:46 END baseline_seed1 train attempt=1 exit=0 duration=1.342h (4831s)
+2026-12-06T03:00:46 START baseline_seed1 eval attempt=1 batch=16 seed=1
+2026-12-06T03:00:46 PID baseline_seed1 eval attempt=1 child_pid=16728
+2026-12-06T03:01:13 END baseline_seed1 eval attempt=1 exit=0 duration=0.007h (27s)
+2026-12-06T03:01:13 WAIT 60s before crosskd_x_seed1
+2026-12-06T03:02:13 START crosskd_x_seed1 train attempt=1 batch=16 seed=1
+2026-12-06T03:02:13 PID crosskd_x_seed1 train attempt=1 child_pid=15376
+2026-12-06T06:18:45 END crosskd_x_seed1 train attempt=1 exit=0 duration=3.276h (11792s)
+2026-12-06T06:18:45 START crosskd_x_seed1 eval attempt=1 batch=16 seed=1
+2026-12-06T06:18:45 PID crosskd_x_seed1 eval attempt=1 child_pid=20716
+2026-12-06T06:19:12 END crosskd_x_seed1 eval attempt=1 exit=0 duration=0.007h (27s)
+2026-12-06T06:19:12 WAIT 60s before feature_x_seed1
+2026-12-06T06:20:12 START feature_x_seed1 train attempt=1 batch=16 seed=1
+2026-12-06T06:20:12 PID feature_x_seed1 train attempt=1 child_pid=14792
+2026-12-06T09:21:00 END feature_x_seed1 train attempt=1 exit=0 duration=3.014h (10849s)
+2026-12-06T09:21:00 START feature_x_seed1 eval attempt=1 batch=16 seed=1
+2026-12-06T09:21:00 PID feature_x_seed1 eval attempt=1 child_pid=14408
+2026-12-06T09:21:29 END feature_x_seed1 eval attempt=1 exit=0 duration=0.008h (29s)
+2026-12-06T09:21:29 WAIT 60s before baseline_seed2
+2026-12-06T09:22:29 START baseline_seed2 train attempt=1 batch=16 seed=2
+2026-12-06T09:22:29 PID baseline_seed2 train attempt=1 child_pid=20744
+2026-12-06T10:40:43 END baseline_seed2 train attempt=1 exit=0 duration=1.304h (4694s)
+2026-12-06T10:40:43 START baseline_seed2 eval attempt=1 batch=16 seed=2
+2026-12-06T10:40:43 PID baseline_seed2 eval attempt=1 child_pid=11024
+2026-12-06T10:41:11 END baseline_seed2 eval attempt=1 exit=0 duration=0.008h (27s)
+2026-12-06T10:41:11 WAIT 60s before crosskd_x_seed2
+2026-12-06T10:42:11 START crosskd_x_seed2 train attempt=1 batch=16 seed=2
+2026-12-06T10:42:11 PID crosskd_x_seed2 train attempt=1 child_pid=3804
+2026-12-06T13:58:38 END crosskd_x_seed2 train attempt=1 exit=0 duration=3.274h (11787s)
+2026-12-06T13:58:38 START crosskd_x_seed2 eval attempt=1 batch=16 seed=2
+2026-12-06T13:58:38 PID crosskd_x_seed2 eval attempt=1 child_pid=27768
+2026-12-06T13:59:06 END crosskd_x_seed2 eval attempt=1 exit=0 duration=0.008h (28s)
+2026-12-06T13:59:06 WAIT 60s before feature_x_seed2
+2026-12-06T14:00:06 START feature_x_seed2 train attempt=1 batch=16 seed=2
+2026-12-06T14:00:06 PID feature_x_seed2 train attempt=1 child_pid=24756
+2026-12-06T17:00:53 END feature_x_seed2 train attempt=1 exit=0 duration=3.013h (10847s)
+2026-12-06T17:00:53 START feature_x_seed2 eval attempt=1 batch=16 seed=2
+2026-12-06T17:00:53 PID feature_x_seed2 eval attempt=1 child_pid=25504
+2026-12-06T17:01:21 END feature_x_seed2 eval attempt=1 exit=0 duration=0.008h (27s)
+2026-12-06T17:01:21 VISDRONE QUEUE end failed=[]
+2026-12-07T05:47:40 VISDRONE QUEUE start pid=21452 smoke=False items=['cwd_x']
+2026-12-07T05:47:40 START cwd_x train attempt=1 batch=16 seed=0
+2026-12-07T05:47:40 PID cwd_x train attempt=1 child_pid=28040
+2026-12-07T08:51:59 END cwd_x train attempt=1 exit=0 duration=3.072h (11059s)
+2026-12-07T08:51:59 START cwd_x eval attempt=1 batch=16 seed=0
+2026-12-07T08:51:59 PID cwd_x eval attempt=1 child_pid=9952
+2026-12-07T08:52:29 END cwd_x eval attempt=1 exit=0 duration=0.008h (30s)
+2026-12-07T08:52:29 VISDRONE QUEUE end failed=[]
+2026-12-07T08:53:30 VISDRONE QUEUE start pid=12356 smoke=False items=['crosskd_cwd_x']
+2026-12-07T08:53:30 START crosskd_cwd_x train attempt=1 batch=16 seed=0
+2026-12-07T08:53:30 PID crosskd_cwd_x train attempt=1 child_pid=28624
+2026-12-07T12:24:27 END crosskd_cwd_x train attempt=1 exit=0 duration=3.516h (12657s)
+2026-12-07T12:24:27 START crosskd_cwd_x eval attempt=1 batch=16 seed=0
+2026-12-07T12:24:27 PID crosskd_cwd_x eval attempt=1 child_pid=21532
+2026-12-07T12:24:56 END crosskd_cwd_x eval attempt=1 exit=0 duration=0.008h (29s)
+2026-12-07T12:24:56 VISDRONE QUEUE end failed=[]
+2026-12-07T20:25:42 VISDRONE QUEUE start pid=13916 smoke=False items=['cwd_x_seed1']
+2026-12-07T20:25:42 START cwd_x_seed1 train attempt=1 batch=16 seed=1
+2026-12-07T20:25:42 PID cwd_x_seed1 train attempt=1 child_pid=26836
+2026-12-07T23:30:14 END cwd_x_seed1 train attempt=1 exit=0 duration=3.076h (11072s)
+2026-12-07T23:30:14 START cwd_x_seed1 eval attempt=1 batch=16 seed=1
+2026-12-07T23:30:14 PID cwd_x_seed1 eval attempt=1 child_pid=10280
+2026-12-07T23:30:44 END cwd_x_seed1 eval attempt=1 exit=0 duration=0.008h (30s)
+2026-12-07T23:30:44 VISDRONE QUEUE end failed=[]
+2026-12-07T23:31:45 VISDRONE QUEUE start pid=11780 smoke=False items=['crosskd_cwd_x_seed1']
+2026-12-07T23:31:45 START crosskd_cwd_x_seed1 train attempt=1 batch=16 seed=1
+2026-12-07T23:31:45 PID crosskd_cwd_x_seed1 train attempt=1 child_pid=11252
+2026-12-08T03:06:10 END crosskd_cwd_x_seed1 train attempt=1 exit=0 duration=3.574h (12866s)
+2026-12-08T03:06:11 START crosskd_cwd_x_seed1 eval attempt=1 batch=16 seed=1
+2026-12-08T03:06:11 PID crosskd_cwd_x_seed1 eval attempt=1 child_pid=27828
+2026-12-08T03:06:41 END crosskd_cwd_x_seed1 eval attempt=1 exit=0 duration=0.009h (31s)
+2026-12-08T03:06:41 VISDRONE QUEUE end failed=[]
+2026-12-08T11:17:57 VISDRONE QUEUE start pid=27028 smoke=False items=['cwd_x_seed2']
+2026-12-08T11:17:57 START cwd_x_seed2 train attempt=1 batch=16 seed=2
+2026-12-08T11:17:57 PID cwd_x_seed2 train attempt=1 child_pid=4812
+2026-12-08T14:26:12 END cwd_x_seed2 train attempt=1 exit=0 duration=3.137h (11295s)
+2026-12-08T14:26:12 START cwd_x_seed2 eval attempt=1 batch=16 seed=2
+2026-12-08T14:26:12 PID cwd_x_seed2 eval attempt=1 child_pid=22488
+2026-12-08T14:26:45 END cwd_x_seed2 eval attempt=1 exit=0 duration=0.009h (34s)
+2026-12-08T14:26:45 VISDRONE QUEUE end failed=[]
+2026-12-08T14:27:45 VISDRONE QUEUE start pid=27980 smoke=False items=['crosskd_cwd_x_seed2']
+2026-12-08T14:27:45 START crosskd_cwd_x_seed2 train attempt=1 batch=16 seed=2
+2026-12-08T14:27:45 PID crosskd_cwd_x_seed2 train attempt=1 child_pid=1636
+2026-12-08T18:04:00 END crosskd_cwd_x_seed2 train attempt=1 exit=0 duration=3.604h (12975s)
+2026-12-08T18:04:00 START crosskd_cwd_x_seed2 eval attempt=1 batch=16 seed=2
+2026-12-08T18:04:00 PID crosskd_cwd_x_seed2 eval attempt=1 child_pid=27004
+2026-12-08T18:04:33 END crosskd_cwd_x_seed2 eval attempt=1 exit=0 duration=0.009h (33s)
+2026-12-08T18:04:33 VISDRONE QUEUE end failed=[]

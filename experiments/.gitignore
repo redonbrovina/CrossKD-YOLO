@@ -1,0 +1,8 @@
+# Machine-specific image lists (absolute paths) and throwaway benchmark runs
+data/
+runs_benchmark/
+# Training run folders (weights, plots, predictions): too large for git; the results CSVs and reports are kept
+runs_check/
+runs_train/
+runs_visdrone/
+runs_voc/

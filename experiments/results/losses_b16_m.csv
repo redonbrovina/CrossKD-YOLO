@@ -1,0 +1,2 @@
+config,status,teacher,method,batch_requested,batch_used,imgsz,workers,cache,iters_timed,sec_per_iter,images_per_sec,peak_mem_reserved_gb,peak_mem_allocated_gb,loss_names,loss_means,gpu,torch,cuda,os,error
+crosskd_feature_m,ok,yolo11m.pt,crosskd_feature,16,16,640,1,,1000,0.4052,39.49,4.788,4.574,box_loss cls_loss dfl_loss kdcls_loss kdbox_loss dis_loss,3.5423 5.6501 4.0375 5.6590 5.4420 8.4011,NVIDIA GeForce RTX 5050 Laptop GPU,2.15.0+cu132,13.2,Windows-11-10.0.26300-SP0,

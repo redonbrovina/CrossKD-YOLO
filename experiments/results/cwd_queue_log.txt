@@ -1,0 +1,49 @@
+2026-12-06T21:46:45 CWD QUEUE start pid=17912 items=12
+2026-12-06T21:46:45 START coco_cwd_x_seed0 attempt=1 cmd=experiments/train_plan.py --run cwd_x --seed 0
+2026-12-06T21:46:45 PID coco_cwd_x_seed0 attempt=1 child_pid=13236
+2026-12-07T01:27:22 END coco_cwd_x_seed0 attempt=1 exit=0 duration=3.677h (13238s)
+2026-12-07T01:27:22 WAIT 60s before coco/crosskd_cwd_x/seed0
+2026-12-07T01:28:22 START coco_crosskd_cwd_x_seed0 attempt=1 cmd=experiments/train_plan.py --run crosskd_cwd_x --seed 0
+2026-12-07T01:28:22 PID coco_crosskd_cwd_x_seed0 attempt=1 child_pid=11176
+2026-12-07T05:46:39 END coco_crosskd_cwd_x_seed0 attempt=1 exit=0 duration=4.305h (15497s)
+2026-12-07T05:46:39 WAIT 60s before visdrone/cwd_x/seed0
+2026-12-07T05:47:39 START visdrone_cwd_x_seed0 attempt=1 cmd=experiments/visdrone_runs.py --items cwd_x:0
+2026-12-07T05:47:39 PID visdrone_cwd_x_seed0 attempt=1 child_pid=21452
+2026-12-07T08:52:29 END visdrone_cwd_x_seed0 attempt=1 exit=0 duration=3.081h (11090s)
+2026-12-07T08:52:29 WAIT 60s before visdrone/crosskd_cwd_x/seed0
+2026-12-07T08:53:29 START visdrone_crosskd_cwd_x_seed0 attempt=1 cmd=experiments/visdrone_runs.py --items crosskd_cwd_x:0
+2026-12-07T08:53:29 PID visdrone_crosskd_cwd_x_seed0 attempt=1 child_pid=12356
+2026-12-07T12:24:56 END visdrone_crosskd_cwd_x_seed0 attempt=1 exit=0 duration=3.524h (12686s)
+2026-12-07T12:24:56 WAIT 60s before coco/cwd_x/seed1
+2026-12-07T12:25:56 START coco_cwd_x_seed1 attempt=1 cmd=experiments/train_plan.py --run cwd_x --seed 1
+2026-12-07T12:25:56 PID coco_cwd_x_seed1 attempt=1 child_pid=25936
+2026-12-07T16:06:25 END coco_cwd_x_seed1 attempt=1 exit=0 duration=3.675h (13229s)
+2026-12-07T16:06:25 WAIT 60s before coco/crosskd_cwd_x/seed1
+2026-12-07T16:07:25 START coco_crosskd_cwd_x_seed1 attempt=1 cmd=experiments/train_plan.py --run crosskd_cwd_x --seed 1
+2026-12-07T16:07:25 PID coco_crosskd_cwd_x_seed1 attempt=1 child_pid=25896
+2026-12-07T20:24:42 END coco_crosskd_cwd_x_seed1 attempt=1 exit=0 duration=4.288h (15436s)
+2026-12-07T20:24:42 WAIT 60s before visdrone/cwd_x/seed1
+2026-12-07T20:25:42 START visdrone_cwd_x_seed1 attempt=1 cmd=experiments/visdrone_runs.py --items cwd_x:1
+2026-12-07T20:25:42 PID visdrone_cwd_x_seed1 attempt=1 child_pid=13916
+2026-12-07T23:30:44 END visdrone_cwd_x_seed1 attempt=1 exit=0 duration=3.084h (11103s)
+2026-12-07T23:30:45 WAIT 60s before visdrone/crosskd_cwd_x/seed1
+2026-12-07T23:31:45 START visdrone_crosskd_cwd_x_seed1 attempt=1 cmd=experiments/visdrone_runs.py --items crosskd_cwd_x:1
+2026-12-07T23:31:45 PID visdrone_crosskd_cwd_x_seed1 attempt=1 child_pid=11780
+2026-12-08T03:06:41 END visdrone_crosskd_cwd_x_seed1 attempt=1 exit=0 duration=3.582h (12897s)
+2026-12-08T03:06:41 WAIT 60s before coco/cwd_x/seed2
+2026-12-08T03:07:41 START coco_cwd_x_seed2 attempt=1 cmd=experiments/train_plan.py --run cwd_x --seed 2
+2026-12-08T03:07:41 PID coco_cwd_x_seed2 attempt=1 child_pid=28316
+2026-12-08T06:52:41 END coco_cwd_x_seed2 attempt=1 exit=0 duration=3.750h (13500s)
+2026-12-08T06:52:41 WAIT 60s before coco/crosskd_cwd_x/seed2
+2026-12-08T06:53:41 START coco_crosskd_cwd_x_seed2 attempt=1 cmd=experiments/train_plan.py --run crosskd_cwd_x --seed 2
+2026-12-08T06:53:41 PID coco_crosskd_cwd_x_seed2 attempt=1 child_pid=14000
+2026-12-08T11:16:57 END coco_crosskd_cwd_x_seed2 attempt=1 exit=0 duration=4.388h (15795s)
+2026-12-08T11:16:57 WAIT 60s before visdrone/cwd_x/seed2
+2026-12-08T11:17:57 START visdrone_cwd_x_seed2 attempt=1 cmd=experiments/visdrone_runs.py --items cwd_x:2
+2026-12-08T11:17:57 PID visdrone_cwd_x_seed2 attempt=1 child_pid=27028
+2026-12-08T14:26:45 END visdrone_cwd_x_seed2 attempt=1 exit=0 duration=3.147h (11329s)
+2026-12-08T14:26:45 WAIT 60s before visdrone/crosskd_cwd_x/seed2
+2026-12-08T14:27:45 START visdrone_crosskd_cwd_x_seed2 attempt=1 cmd=experiments/visdrone_runs.py --items crosskd_cwd_x:2
+2026-12-08T14:27:45 PID visdrone_crosskd_cwd_x_seed2 attempt=1 child_pid=27980
+2026-12-08T18:04:33 END visdrone_crosskd_cwd_x_seed2 attempt=1 exit=0 duration=3.613h (13007s)
+2026-12-08T18:04:33 CWD QUEUE end failed=[]

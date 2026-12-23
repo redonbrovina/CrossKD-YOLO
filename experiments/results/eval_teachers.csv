@@ -1,0 +1,6 @@
+model,data,imgsz,batch,map50_95,map50,val_seconds,ms_per_image_inference
+yolo11n.pt,coco.yaml,640,16,0.3888,0.5461,1535.5,2.67
+yolo11s.pt,coco.yaml,640,16,0.4637,0.6319,110.3,5.11
+yolo11m.pt,coco.yaml,640,16,0.5099,0.6778,234.1,30.36
+yolo11x.pt,coco.yaml,640,4,0.5414,0.7098,227.7,27.41
+yolo11n.pt,coco.yaml,640,16,0.3888,0.5461,114.4,2.7

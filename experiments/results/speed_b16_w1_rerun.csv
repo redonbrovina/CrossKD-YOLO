@@ -1,0 +1,2 @@
+config,status,teacher,method,batch_requested,batch_used,imgsz,workers,cache,iters_timed,sec_per_iter,images_per_sec,peak_mem_reserved_gb,peak_mem_allocated_gb,loss_names,loss_means,gpu,torch,cuda,os,error
+feature_s,ok,yolo11s.pt,feature,16,16,640,1,,250,0.2821,56.71,2.993,2.642,box_loss cls_loss dfl_loss dis_loss,3.5855 5.7661 4.2405 10.6556,NVIDIA GeForce RTX 5050 Laptop GPU,2.15.0+cu132,13.2,Windows-11-10.0.26300-SP0,

@@ -1,0 +1,50 @@
+2026-12-02T23:07:40 QUEUE start pid=27936 items=7
+2026-12-02T23:07:40 START baseline seed1 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run baseline --seed 1
+2026-12-02T23:07:41 PID baseline seed1 attempt=1 child_pid=3096
+2026-12-03T00:49:14 END baseline seed1 attempt=1 exit=0 duration=1.693h (6094s)
+2026-12-03T00:49:14 WAIT 60s before crosskd_x seed1
+2026-12-03T00:50:14 START crosskd_x seed1 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run crosskd_x --seed 1
+2026-12-03T00:50:14 PID crosskd_x seed1 attempt=1 child_pid=19396
+2026-12-03T04:48:22 END crosskd_x seed1 attempt=1 exit=0 duration=3.969h (14288s)
+2026-12-03T04:48:22 WAIT 60s before feature_x seed0
+2026-12-03T04:49:22 START feature_x seed0 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run feature_x --seed 0
+2026-12-03T04:49:22 PID feature_x seed0 attempt=1 child_pid=15292
+2026-12-03T08:26:24 END feature_x seed0 attempt=1 exit=0 duration=3.617h (13022s)
+2026-12-03T08:26:24 WAIT 60s before baseline seed2
+2026-12-03T08:27:24 START baseline seed2 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run baseline --seed 2
+2026-12-03T08:27:24 PID baseline seed2 attempt=1 child_pid=25708
+2026-12-03T10:18:14 END baseline seed2 attempt=1 exit=0 duration=1.847h (6650s)
+2026-12-03T10:18:14 WAIT 60s before crosskd_x seed2
+2026-12-03T10:19:14 START crosskd_x seed2 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run crosskd_x --seed 2
+2026-12-03T10:19:14 PID crosskd_x seed2 attempt=1 child_pid=8296
+2026-12-03T14:16:59 END crosskd_x seed2 attempt=1 exit=0 duration=3.963h (14266s)
+2026-12-03T14:16:59 WAIT 60s before feature_x seed1
+2026-12-03T14:17:59 START feature_x seed1 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run feature_x --seed 1
+2026-12-03T14:17:59 PID feature_x seed1 attempt=1 child_pid=26260
+2026-12-03T17:54:14 END feature_x seed1 attempt=1 exit=0 duration=3.604h (12975s)
+2026-12-03T17:54:14 WAIT 60s before crosskd_feature_x seed0
+2026-12-03T17:55:14 START crosskd_feature_x seed0 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run crosskd_feature_x --seed 0
+2026-12-03T17:55:14 PID crosskd_feature_x seed0 attempt=1 child_pid=5988
+2026-12-03T22:09:36 END crosskd_feature_x seed0 attempt=1 exit=0 duration=4.239h (15262s)
+2026-12-03T22:09:36 QUEUE end failed=[]
+2026-12-03T23:07:50 QUEUE start pid=4060 items=3
+2026-12-03T23:07:50 START crosskd_feature_x seed1 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run crosskd_feature_x --seed 1
+2026-12-03T23:07:50 PID crosskd_feature_x seed1 attempt=1 child_pid=5740
+2026-12-03T23:41:20 QUEUE stopped manually by user request (taskkill on PID 4060 and its children); crosskd_feature_x seed1 was in epoch 3/20, unfinished, no CSV row
+2026-12-03T23:43:18 QUEUE start pid=15380 items=3
+2026-12-03T23:43:18 START crosskd_feature_x seed1 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run crosskd_feature_x --seed 1
+2026-12-03T23:43:18 PID crosskd_feature_x seed1 attempt=1 child_pid=5288
+2026-12-03T23:45:31 QUEUE (PID 15380) stopped by user request; crosskd_feature_x seed1 will restart from scratch, partial run renamed to crosskd_feature_x_seed1_interrupted
+2026-12-03T23:45:31 QUEUE start pid=11504 items=3
+2026-12-03T23:45:31 START crosskd_feature_x seed1 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run crosskd_feature_x --seed 1
+2026-12-03T23:45:31 PID crosskd_feature_x seed1 attempt=1 child_pid=25512
+2026-12-04T04:05:52 END crosskd_feature_x seed1 attempt=1 exit=0 duration=4.339h (15621s)
+2026-12-04T04:05:52 WAIT 60s before crosskd_feature_x seed2
+2026-12-04T04:06:52 START crosskd_feature_x seed2 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run crosskd_feature_x --seed 2
+2026-12-04T04:06:52 PID crosskd_feature_x seed2 attempt=1 child_pid=2880
+2026-12-04T08:27:02 END crosskd_feature_x seed2 attempt=1 exit=0 duration=4.336h (15611s)
+2026-12-04T08:27:02 WAIT 60s before feature_x seed2
+2026-12-04T08:28:02 START feature_x seed2 attempt=1 cmd=C:\Users\Victus\miniconda3\envs\kd-od\python.exe experiments/train_plan.py --run feature_x --seed 2
+2026-12-04T08:28:02 PID feature_x seed2 attempt=1 child_pid=4360
+2026-12-04T12:09:40 END feature_x seed2 attempt=1 exit=0 duration=3.694h (13298s)
+2026-12-04T12:09:40 QUEUE end failed=[]
